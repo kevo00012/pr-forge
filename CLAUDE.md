@@ -169,6 +169,8 @@ February batch (2.8.0, 26 Nov 2026; Kevin: "Merged. Go for it"):
 
 New routine menu (2.8.1, 26 Nov 2026; Kevin: "this menu seems sloppy"): Routines → New is a list of rows like Settings (icon, label, one-line description, chevron), not a stack of centred buttons with one big orange one: Build from scratch · Use a starter plan · Paste or import a plan · Enter a share code, then Start an empty workout in its own group, then Cancel. `choiceBox` draws rows when every choice has `icon` (`sub` = description, `gap` = start a new group); other choice boxes are unchanged.
 
+Strength Index (proposed 9 Dec 2026, **skipped for now** by Kevin): a spec asked for a 0–100 score and percentiles "vs recreational lifters". Claude's advice: no licensable recreational dataset exists (StrengthLevel isn't licensable; OpenPowerlifting is public domain but competition lifters only, no overhead press), a composite 0–100 score breaks the "no fake-scientific score" rule, and it needs sex/age. If revisited, the suggested slim version: a per-lift line on the exercise page for squat/bench/deadlift, "beats N% of raw competition lifters at your sex and weight class (OpenPowerlifting, <year>)", from a small precomputed table, no overall score or class labels.
+
 Not built yet from the old Expo app: lifetime milestones, (none of the old list left).
 
 ## How Kevin wants code work done

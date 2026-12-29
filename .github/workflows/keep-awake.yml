@@ -1,0 +1,28 @@
+# Supabase's free plan pauses a project after about a week without use; then nobody can sign in or back up.
+# This asks the database one tiny question every 3 days so it stays awake. It uses the app's public key
+# (the same one in js/cloud.js) and reads nothing: it looks up a share code that can't exist.
+# If the project is already paused or down, this run fails and GitHub emails the repo owner.
+name: Keep backup server awake
+on:
+  schedule:
+    - cron: '17 9 */3 * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ask Supabase one small question
+        run: |
+          code=$(curl -s -o /tmp/out -w '%{http_code}' --max-time 60 -X POST \
+            'https://pvtcqdtqycihlontmirl.supabase.co/rest/v1/rpc/prf_share_get' \
+            -H 'apikey: sb_publishable_00yYlGDJceDwbjp_B25oLg_FOEW6ZwE' \
+            -H 'Content-Type: application/json' \
+            -d '{"p_code":"ZZZZZZ"}')
+          echo "HTTP $code: $(head -c 200 /tmp/out)"
+          if [ "$code" != "200" ]; then
+            echo "::error::The backup server didn't answer normally (HTTP $code). It may be paused: open supabase.com, then the PR Forge project, and tap Restore."
+            exit 1
+          fi

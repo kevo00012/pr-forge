@@ -20,7 +20,7 @@ jobs:
             'https://pvtcqdtqycihlontmirl.supabase.co/rest/v1/rpc/prf_share_get' \
             -H 'apikey: sb_publishable_00yYlGDJceDwbjp_B25oLg_FOEW6ZwE' \
             -H 'Content-Type: application/json' \
-            -d '{"p_code":"ZZZZZZ"}')
+            -d '{"p_code":"ZZZZZZ"}' || true)
           echo "HTTP $code: $(head -c 200 /tmp/out)"
           if [ "$code" != "200" ]; then
             echo "::error::The backup server didn't answer normally (HTTP $code). It may be paused: open supabase.com, then the PR Forge project, and tap Restore."

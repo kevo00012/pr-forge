@@ -7,7 +7,7 @@
 
   var CUES = (PRF.cues && PRF.cues.CUES) || {};
   var U = PRF.units, M = PRF.metrics, ST = PRF.store, EX = PRF.exercises, P = PRF.plates, IM = PRF.importers, CLOUD = PRF.cloud;
-  var VERSION = '2.8.1';
+  var VERSION = '2.8.2';
 
   var S = ST.load();
   var V = {
@@ -444,6 +444,7 @@
   }
   function render() {
     applyTheme();
+    if (!V.signInToldAt && CLOUD.owner() && CLOUD.signInError()) { V.signInToldAt = 1; setTimeout(function () { toast(esc(CLOUD.signInError()), 'warn', 7000); }, 0); }
     keepRest();
     var body;
     var g = gate();
@@ -626,8 +627,15 @@
       else if (v === 'code') {
         if (!navigator.onLine) { toast('No connection. Share codes need the internet; “Share as text” works offline.', 'warn', 4000); return; }
         toast('Making a code…', '', 1500);
-        CLOUD.shareRoutine(IM.routineToShare(t, exById)).then(function (code) { shareCodeResult(t, code); },
-          function (e) { toast(esc(e.message), 'warn', 4500); });
+        CLOUD.shareRoutine(IM.routineToShare(t, exById)).then(function (code) { shareCodeResult(t, code); }, function (e) {
+          if (/^Sign in again/.test(e.message)) {
+            // Offer the fix right here instead of sending them to Settings.
+            choiceBox('Sign in to share', 'Share codes are kept on your backup account, and your sign-in on this phone has expired. ' +
+              'Your workouts are safe. “Share as text” works without signing in.', [
+              { label: 'Sign in again', value: 'in', cls: 'primary' }, { label: 'Share as text', value: 'text' }
+            ]).then(function (w) { if (w === 'in') actions['sign-in'](); else if (w === 'text') actions['template-share']({ dataset: { id: t.id } }); });
+          } else toast(esc(e.message), 'warn', 4500);
+        });
       }
     });
   }
@@ -1116,7 +1124,7 @@
     if (!page) {
       return '<header class="top row"><button class="btn ghost sm" data-act="settings-back">' + icon('back', 'sm') + 'Back</button><span></span></header>' +
         '<header class="top"><h1>Settings</h1></header>' +
-        (expired ? '<section class="card nudge" role="status"><p><b>Backup paused.</b> Your Google sign-in expired; sign in again to keep backing up.</p><button class="btn primary block" data-act="sign-in">Sign in again</button></section>' : '') +
+        (expired ? '<section class="card nudge" role="status"><p><b>Backup paused.</b> Your Google sign-in expired; sign in again to keep backing up.</p>' + signInProblem() + '<button class="btn primary block" data-act="sign-in">Sign in again</button></section>' : '') +
         '<section class="card set-list" data-settings>' +
           row('set-page', 'user', 'Account', o ? esc(o.email || 'Google account') : 'Not signed in', go('account')) +
           row('set-page', 'cloud', 'Cloud backup', '<span data-sync-status>' + esc(syncText()) + '</span>', go('cloud')) +
@@ -1137,13 +1145,13 @@
     var body = '';
     if (page === 'account') {
       body = o ? '<section class="card" data-settings><p class="small">Signed in with Google as <strong>' + esc(o.email || 'Google account') + '</strong>. Only you can see your workouts.</p>' +
-          (expired ? '<button class="btn primary block" data-act="sign-in">Sign in again</button>' : '') +
+          (expired ? signInProblem() + '<button class="btn primary block" data-act="sign-in">Sign in again</button>' : '') +
           '<button class="btn ghost block" data-act="sign-out">Sign out</button>' + diagHtml() + '</section>'
         : '<section class="card"><p class="muted small">Not signed in.</p></section>';
     } else if (page === 'cloud') {
       body = '<section class="card" data-settings><p class="set-status">' + icon('cloud', 'sm') + '<span data-sync-status>' + esc(syncText()) + '</span></p>' +
         '<p class="muted small">Automatic: every change goes to your account when you’re online, and comes back if you change phones.</p>' +
-        (expired ? '<button class="btn primary block" data-act="sign-in">Sign in again</button>' : '') +
+        (expired ? signInProblem() + '<button class="btn primary block" data-act="sign-in">Sign in again</button>' : '') +
         '<button class="btn ghost block" data-act="sync-now">Back up now</button></section>';
     } else if (page === 'file') {
       body = '<section class="card"><p class="muted small">A copy you keep yourself, in Files or Downloads. ' + (lastFile ? 'Last saved on this phone ' + shortDate(new Date(lastFile).toISOString()) + '.' : 'None saved on this phone yet.') + '</p>' +
@@ -1420,6 +1428,12 @@
       '<section class="card"><h2 class="card-title">Sessions</h2><ul class="session-list">' + sessions + '</ul></section>' +
       liftManageHtml(ex) +
       '<p class="muted small tip">Trends are an early signal, not a diagnosis. Fatigue, technique and rep range all affect them.</p>';
+  }
+
+  /** Why the last "Sign in again" didn't work (it comes back to the app, not the sign-in screen, so say it here). */
+  function signInProblem() {
+    var err = CLOUD.owner() && CLOUD.signInError();
+    return err ? '<p class="small warn-note" role="alert">' + esc(err) + '</p>' : '';
   }
 
   // ----- Sign in (required before the app can be used) -----

@@ -85,7 +85,9 @@
     var started = null;
     try { started = JSON.parse(localStorage.getItem(STARTED_KEY) || 'null'); } catch (e) { /* ignore */ }
     if (failure) { /* already explained, e.g. cancelled at Google */ }
-    else if (err && /fetch|network|load failed/i.test(String(err.message))) failure = 'Sign-in didn’t finish: couldn’t reach the sign-in server. Check your connection and try again.';
+    else if (err && /fetch|network|load failed/i.test(String(err.message))) failure = navigator.onLine
+      ? 'Sign-in didn’t finish: Google signed you in, but the backup server didn’t answer. It may be down or paused; your workouts are safe on this phone. Try again later.'
+      : 'Sign-in didn’t finish: you’re offline. Connect and try again.';
     else if (err && err.message) failure = 'Sign-in didn’t finish: ' + err.message + '.';
     else if (!started) failure = 'Sign-in started somewhere else, so it can’t finish in ' + where() + '. Tap Continue with Google again from here.';
     else failure = 'Sign-in started in ' + started.where + ' and came back to ' + where() + ', but it couldn’t finish. Tap Continue with Google to try again.';
@@ -249,8 +251,8 @@
     var m = String((e && (e.message || e.code)) || '');
     if (e && e.code === 'PGRST202' || /could not find the function|schema cache|404/i.test(m)) return new Error('Share codes aren’t set up on the server yet. Use “Share as text” for now.');
     if (/too many share codes/i.test(m)) return new Error('You’ve made 50 share codes in the last 30 days. Older ones expire after 30 days.');
-    if (/not signed in|jwt|401/i.test(m)) return new Error('Sign in again to make a share code (Settings → Account).');
-    if (isNetworkError(e) || /fetch|network|load failed/i.test(m)) return new Error('No connection. Share codes need the internet.');
+    if (/not signed in|sign in again|jwt|401/i.test(m)) return new Error('Sign in again to make a share code.');
+    if (isNetworkError(e) || /fetch|network|load failed|no connection/i.test(m)) return new Error('No connection. Share codes need the internet.');
     return new Error('Sharing didn’t work: ' + m.slice(0, 120));
   }
   function adoptSession(s) {
@@ -385,8 +387,13 @@
     /** Saves a routine under a new 6-character share code (needs to be signed in and online). Resolves to the code. */
     shareRoutine: function (payload) {
       if (!client) return Promise.reject(new Error('Sharing could not load. Check your connection and reload.'));
-      if (!session) return Promise.reject(new Error('Sign in again to make a share code (Settings → Account).'));
-      return client.rpc('prf_share_put', { p_routine: payload }).then(function (res) {
+      // The session in memory can lag behind the saved one (e.g. right after the phone wakes the app): look again first.
+      var ready = session ? Promise.resolve(session) : client.auth.getSession().then(function (r) {
+        var s = r && r.data && r.data.session;
+        if (s) { adoptSession(s); return s; }
+        throw new Error('Sign in again to make a share code.');
+      }, function () { throw new Error('No connection. Share codes need the internet.'); });
+      return ready.then(function () { return client.rpc('prf_share_put', { p_routine: payload }); }).then(function (res) {
         if (res.error) throw shareError(res.error);
         return res.data;
       }, function (e) { throw shareError(e); });
